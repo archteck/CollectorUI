@@ -23,6 +23,8 @@ jobs:
             - name: Setup .NET
               uses: actions/setup-dotnet@v6
               with:
+                  # rollForward=latestMajor faz o setup-dotnet instalar apenas o LTS; garantir o SDK 11 explicitamente
+                  dotnet-version: '11.0.x'
                   global-json-file: global.json
 
             - name: Restore dependencies
