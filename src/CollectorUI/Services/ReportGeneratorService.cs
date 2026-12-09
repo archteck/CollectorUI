@@ -121,55 +121,21 @@ public static partial class ReportGeneratorService
     {
         Log.Information("Starting dotnet build for {SolutionPath}", solutionPath);
 
-        // Setup the process start info
-        var psi = new ProcessStartInfo
-        {
-            FileName = "dotnet",
-            Arguments = $"build \"{solutionPath}\"",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-
         try
         {
-            using var process = Process.Start(psi);
-            if (process == null)
-            {
-                Log.Error("Failed to start build process for {SolutionPath}", solutionPath);
-                return "Failed to start build process.";
-            }
+            var result = await RunProcessAsync("dotnet", ["build", solutionPath], cancellationToken);
 
-            using var registration = cancellationToken.Register(() =>
-            {
-                try
-                {
-                    if (!process.HasExited)
-                    {
-                        process.Kill(entireProcessTree: true);
-                    }
-                }
-                catch
-                {
-                    // Ignore race conditions when process exits while cancelling.
-                }
-            });
-
-            string output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-            string error = await process.StandardError.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
-
-            if (process.ExitCode == 0)
+            if (result.ExitCode == 0)
             {
                 Log.Information("Build succeeded for {SolutionPath}", solutionPath);
-                Log.Debug("Build stdout: {Stdout}", output);
-                return $"Build succeeded:\n{output}";
+                Log.Debug("Build stdout: {Stdout}", result.StdOut);
+                return $"Build succeeded:\n{result.StdOut}";
             }
 
-            Log.Error("Build failed for {SolutionPath} with exit code {ExitCode}", solutionPath, process.ExitCode);
-            Log.Debug("Build stderr: {Stderr}", error);
-            return $"Build failed:\n{error}";
+            Log.Error("Build failed for {SolutionPath} with exit code {ExitCode}", solutionPath, result.ExitCode);
+            Log.Debug("Build stdout: {Stdout}", result.StdOut);
+            Log.Debug("Build stderr: {Stderr}", result.StdErr);
+            return $"Build failed:\n{GetFailureDetails(result)}";
         }
         catch (OperationCanceledException)
         {
@@ -190,72 +156,43 @@ public static partial class ReportGeneratorService
         Log.Debug("Coverage filters for {ProjectPath} Include='{Include}' Exclude='{Exclude}'", projectPath, include,
             exclude);
 
-        // Setup the process start info
-        var psi = new ProcessStartInfo
-        {
-            FileName = "dotnet",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-
         // dotnet test args
-        psi.ArgumentList.Add("test");
-        psi.ArgumentList.Add(projectPath);
-        psi.ArgumentList.Add("--no-build");
-        psi.ArgumentList.Add("-p:TestingPlatformDotnetTestSupport=false");
-        psi.ArgumentList.Add("-p:UseMicrosoftTestingPlatformRunner=false");
-        psi.ArgumentList.Add("/p:CollectCoverage=true");
-        psi.ArgumentList.Add("/p:CoverletOutputFormat=cobertura");
-        psi.ArgumentList.Add("/p:CoverletOutput=./TestResults/");
+        var args = new List<string>
+        {
+            "test",
+            projectPath,
+            "--no-build",
+            "-p:TestingPlatformDotnetTestSupport=false",
+            "-p:UseMicrosoftTestingPlatformRunner=false",
+            "/p:CollectCoverage=true",
+            "/p:CoverletOutputFormat=cobertura",
+            "/p:CoverletOutput=./TestResults/"
+        };
 
         if (!string.IsNullOrWhiteSpace(include))
         {
-            psi.ArgumentList.Add($"/p:Include=\"{include}\"");
+            args.Add($"/p:Include=\"{include}\"");
         }
 
         if (!string.IsNullOrWhiteSpace(exclude))
         {
-            psi.ArgumentList.Add($"/p:Exclude=\"{exclude}\"");
+            args.Add($"/p:Exclude=\"{exclude}\"");
         }
 
         try
         {
-            using var process = Process.Start(psi);
-            if (process == null)
-            {
-                Log.Error("Failed to start test process for {ProjectPath}", projectPath);
-                return (false, null, "Failed to start build process.");
-            }
+            var testResult = await RunProcessAsync("dotnet", args, cancellationToken);
 
-            using var registration = cancellationToken.Register(() =>
-            {
-                try
-                {
-                    if (!process.HasExited)
-                    {
-                        process.Kill(entireProcessTree: true);
-                    }
-                }
-                catch
-                {
-                    // Ignore race conditions when process exits while cancelling.
-                }
-            });
-
-            string output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-            string error = await process.StandardError.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
-
-            if (process.ExitCode != 0)
+            if (testResult.ExitCode != 0)
             {
                 Log.Error("dotnet test failed for {ProjectPath} with exit code {ExitCode}", projectPath,
-                    process.ExitCode);
-                Log.Debug("dotnet test stderr: {Stderr}", error);
-                return (false, null, $"Build failed:\n{error}");
+                    testResult.ExitCode);
+                Log.Debug("dotnet test stdout: {Stdout}", testResult.StdOut);
+                Log.Debug("dotnet test stderr: {Stderr}", testResult.StdErr);
+                return (false, null, $"Tests failed:\n{GetFailureDetails(testResult)}");
             }
 
+            var output = testResult.StdOut;
             Log.Debug("dotnet test stdout for {ProjectPath}: {Stdout}", projectPath, output);
 
             // Encontrar o caminho completo para coverage.cobertura.xml no output
@@ -270,7 +207,7 @@ public static partial class ReportGeneratorService
 
                 Log.Information("Generating HTML report for {ProjectPath} to {TargetDir}", projectPath, targetDir);
 
-                var rgOutput = await RunCommand(
+                var rgResult = await RunProcessAsync(
                     "reportgenerator",
                     [$"-reports:{coberturaPath}",
                     $"-targetdir:{targetDir}",
@@ -278,10 +215,18 @@ public static partial class ReportGeneratorService
                     "-reporttypes:Html"],
                     cancellationToken
                 );
+                var rgOutput = FormatOutput(rgResult);
 
                 Log.Debug("reportgenerator output for {ProjectPath}: {Output}", projectPath, rgOutput);
 
                 var indexPath = Path.Combine(targetDir, "index.html");
+                if (rgResult.ExitCode != 0 || !File.Exists(indexPath))
+                {
+                    Log.Error("reportgenerator failed for {ProjectPath} with exit code {ExitCode}", projectPath,
+                        rgResult.ExitCode);
+                    return (false, null, $"ReportGenerator failed:\n{GetFailureDetails(rgResult)}");
+                }
+
                 Log.Information("Report generated for {ProjectPath}: {IndexPath}", projectPath, indexPath);
                 return (true, indexPath, rgOutput);
             }
@@ -298,13 +243,35 @@ public static partial class ReportGeneratorService
         catch (Exception ex)
         {
             Log.Error(ex, "Exception during coverage/report generation for {ProjectPath}", projectPath);
-            return (false, null, $"Exception during build: {ex.Message}");
+            return (false, null, $"Exception during coverage generation: {ex.Message}");
         }
     }
 
     private static async Task<string> RunCommand(string file, string[] args, CancellationToken cancellationToken)
     {
-        Log.Debug("Executing command: {File} {Args}", file, string.Join(" ", args));
+        var result = await RunProcessAsync(file, args, cancellationToken);
+        Log.Debug("Command exited with code {ExitCode}", result.ExitCode);
+
+        if (!string.IsNullOrWhiteSpace(result.StdErr))
+        {
+            Log.Warning("Command produced stderr: {Stderr}", result.StdErr);
+        }
+
+        Log.Debug("Command stdout: {Stdout}", result.StdOut);
+
+        return FormatOutput(result);
+    }
+
+    internal readonly record struct ProcessResult(int ExitCode, string StdOut, string StdErr);
+
+    /// <summary>
+    /// Executa um processo lendo stdout e stderr em paralelo (evita deadlocks quando um dos buffers enche)
+    /// e termina a árvore de processos se a operação for cancelada.
+    /// </summary>
+    private static async Task<ProcessResult> RunProcessAsync(string file, IEnumerable<string> args,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
 
         var psi = new ProcessStartInfo
         {
@@ -320,72 +287,65 @@ public static partial class ReportGeneratorService
             psi.ArgumentList.Add(arg);
         }
 
+        Log.Debug("Executing command: {File} {Args}", file, string.Join(" ", psi.ArgumentList));
 
-        var outputBuilder = new System.Text.StringBuilder();
-        var errorBuilder = new System.Text.StringBuilder();
+        using var process = Process.Start(psi)
+                            ?? throw new InvalidOperationException($"Failed to start process '{file}'.");
 
-        using (var proc = Process.Start(psi)!)
+        using var registration = cancellationToken.Register(() =>
         {
-            using var registration = cancellationToken.Register(() =>
+            try
             {
-                try
+                if (!process.HasExited)
                 {
-                    if (!proc.HasExited)
-                    {
-                        proc.Kill(entireProcessTree: true);
-                    }
+                    process.Kill(entireProcessTree: true);
                 }
-                catch
-                {
-                    // Ignore race conditions when process exits while cancelling.
-                }
-            });
-
-            // Asynchronously read standard output and standard error
-            var outputTask = Task.Run(() =>
+            }
+            catch
             {
-                using var reader = proc.StandardOutput; // Use the captured proc here
-                while (!reader.EndOfStream)
-                {
-                    var line = reader.ReadLine();
-                    if (line != null)
-                    {
-                        outputBuilder.AppendLine(line);
-                    }
-                }
-            }, cancellationToken);
+                // Ignore race conditions when process exits while cancelling.
+            }
+        });
 
-            var errorTask = Task.Run(() =>
-            {
-                using var reader = proc.StandardError; // Use the captured proc here
-                while (!reader.EndOfStream)
-                {
-                    var line = reader.ReadLine();
-                    if (line != null)
-                    {
-                        errorBuilder.AppendLine(line);
-                    }
-                }
-            }, cancellationToken);
+        // Ler os dois streams em simultâneo; a leitura termina quando o processo fecha os pipes.
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        var stderrTask = process.StandardError.ReadToEndAsync(CancellationToken.None);
 
-            await Task.WhenAll(outputTask, errorTask, proc.WaitForExitAsync(cancellationToken));
-            Log.Debug("Command exited with code {ExitCode}", proc.ExitCode);
-        }
+        await process.WaitForExitAsync(cancellationToken);
+        var stdout = await stdoutTask;
+        var stderr = await stderrTask;
 
-        var stdout = outputBuilder.ToString();
-        var stderr = errorBuilder.ToString();
-
-        if (!string.IsNullOrWhiteSpace(stderr))
-        {
-            Log.Warning("Command produced stderr: {Stderr}", stderr);
-        }
-
-        Log.Debug("Command stdout: {Stdout}", stdout);
-
-        return string.IsNullOrWhiteSpace(stderr)
-            ? stdout
-            : $"{stdout}\nERROR:\n{stderr}";
+        return new ProcessResult(process.ExitCode, stdout, stderr);
     }
+
+    private static string FormatOutput(ProcessResult result) =>
+        string.IsNullOrWhiteSpace(result.StdErr)
+            ? result.StdOut
+            : $"{result.StdOut}\nERROR:\n{result.StdErr}";
+
+    /// <summary>
+    /// O dotnet build/test escreve os erros de compilação no stdout e não no stderr.
+    /// Devolve as linhas de erro (sem duplicados) quando existem; caso contrário o stderr ou o stdout completo.
+    /// </summary>
+    internal static string GetFailureDetails(ProcessResult result)
+    {
+        var errorLines = (result.StdOut + "\n" + result.StdErr)
+            .Split('\n')
+            .Select(l => l.TrimEnd('\r').Trim())
+            .Where(l => ErrorLineRegex().IsMatch(l))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (errorLines.Count > 0)
+        {
+            return string.Join(Environment.NewLine, errorLines);
+        }
+
+        return string.IsNullOrWhiteSpace(result.StdErr) ? result.StdOut : result.StdErr;
+    }
+
+    [GeneratedRegex(@"(:\s*error\s+[A-Z]*\d+\s*:)|(^\s*Failed\s+\S+)|(\[FAIL\])", RegexOptions.IgnoreCase, "en-US")]
+    private static partial Regex ErrorLineRegex();
 
     private static bool TryExtractCoberturaPath(string output, out string path)
     {
