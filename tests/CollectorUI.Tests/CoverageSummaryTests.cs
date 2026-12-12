@@ -1,3 +1,4 @@
+using ArchTeck.AppKit.Updates;
 using System.Collections.ObjectModel;
 using CollectorUI.Models;
 using CollectorUI.Services;
@@ -242,8 +243,8 @@ public sealed class CoverageSummaryTests : IDisposable
     public async Task InitializeAsync_SetsUpdateBanner()
     {
         var updateService = Substitute.For<IUpdateService>();
-        var latest = new UpdateService.ReleaseInfo("v99.0.0", "R", new Version(99, 0, 0), "a.zip", "http://example.com/a.zip");
-        updateService.GetLatestReleaseAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<UpdateService.ReleaseInfo?>(latest));
+        var latest = new ReleaseInfo("v99.0.0", "R", new Version(99, 0, 0), "a.zip", "http://example.com/a.zip");
+        updateService.GetLatestReleaseAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<ReleaseInfo?>(latest));
         updateService.IsUpdateAvailable(Arg.Any<Version>()).Returns(true);
         var vm = new MainWindowViewModel(new FakeSelectionService(), Substitute.For<IReportGeneratorService>(), updateService);
 

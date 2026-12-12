@@ -1,8 +1,10 @@
+using ArchTeck.AppKit.Updates;
+
 namespace CollectorUI.Services;
 
 public interface IUpdateService
 {
-    Task<UpdateService.ReleaseInfo?> GetLatestReleaseAsync(CancellationToken ct = default);
+    Task<ReleaseInfo?> GetLatestReleaseAsync(CancellationToken ct = default);
 
     bool IsUpdateAvailable(Version latest);
 

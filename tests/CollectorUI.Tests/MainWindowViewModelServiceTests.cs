@@ -1,3 +1,4 @@
+using ArchTeck.AppKit.Updates;
 using System.Collections.ObjectModel;
 using NSubstitute;
 using Xunit;
@@ -54,8 +55,8 @@ public class MainWindowViewModelServiceTests
         var reportService = Substitute.For<IReportGeneratorService>();
         var updateService = Substitute.For<IUpdateService>();
 
-        var latest = new UpdateService.ReleaseInfo("v99.0.0", "Test Release", new Version(99, 0, 0), "asset.zip", "http://example.com/asset.zip");
-        updateService.GetLatestReleaseAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<UpdateService.ReleaseInfo?>(latest));
+        var latest = new ReleaseInfo("v99.0.0", "Test Release", new Version(99, 0, 0), "asset.zip", "http://example.com/asset.zip");
+        updateService.GetLatestReleaseAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<ReleaseInfo?>(latest));
         updateService.IsUpdateAvailable(Arg.Any<Version>()).Returns(true);
 
         var vm = new MainWindowViewModel(selectionService, reportService, updateService);
@@ -76,8 +77,8 @@ public class MainWindowViewModelServiceTests
         var reportService = Substitute.For<IReportGeneratorService>();
         var updateService = Substitute.For<IUpdateService>();
 
-        var latest = new UpdateService.ReleaseInfo("v99.0.0", "Test Release", new Version(99, 0, 0), "asset.zip", "http://example.com/asset.zip");
-        updateService.GetLatestReleaseAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<UpdateService.ReleaseInfo?>(latest));
+        var latest = new ReleaseInfo("v99.0.0", "Test Release", new Version(99, 0, 0), "asset.zip", "http://example.com/asset.zip");
+        updateService.GetLatestReleaseAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<ReleaseInfo?>(latest));
         updateService.IsUpdateAvailable(Arg.Any<Version>()).Returns(true);
         updateService.DownloadAssetAsync(Arg.Any<string>(), Arg.Any<IProgress<double>>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult("/tmp/asset.zip"));
         updateService.ExtractToNewFolder(Arg.Any<string>(), Arg.Any<string>()).Returns("/tmp/extracted");
