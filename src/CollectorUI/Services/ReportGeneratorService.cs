@@ -310,6 +310,9 @@ public static partial class ReportGeneratorService
             psi.ArgumentList.Add(arg);
         }
 
+        // Finds dotnet/reportgenerator when the app's PATH lacks them (opened from Finder, or installed just now).
+        ArchTeck.AppKit.Tools.DotnetTools.Prepare(psi);
+
         Log.Debug("Executing command: {File} {Args}", file, string.Join(" ", psi.ArgumentList));
 
         using var process = Process.Start(psi)
