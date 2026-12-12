@@ -1,6 +1,9 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using CollectorUI.Services;
+using CollectorUI.ViewModels;
 
 namespace CollectorUI.Views;
 
@@ -35,6 +38,18 @@ public partial class MainWindow : Window
 
         // Guardar tamanho ao fechar
         Closing += (_, __) => SaveWindowSize();
+
+        // Reabre a última solução e verifica atualizações em segundo plano.
+        Opened += async (_, _) =>
+        {
+            if (DataContext is MainWindowViewModel vm)
+            {
+                await vm.InitializeAsync();
+            }
+        };
+
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DropEvent, OnDrop);
     }
 
 
@@ -80,4 +95,18 @@ public partial class MainWindow : Window
     }
 
     private void Exit_OnClick(object sender, RoutedEventArgs e) => Close();
+
+    private static void OnDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+    }
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        var path = e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.TryGetLocalPath();
+        if (path is not null && DataContext is MainWindowViewModel vm)
+        {
+            await vm.HandleDroppedPathAsync(path);
+        }
+    }
 }

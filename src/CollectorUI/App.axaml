@@ -9,6 +9,39 @@
         <local:ViewLocator/>
     </Application.DataTemplates>
 
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#FFFFF8DB" />
+                    <SolidColorBrush x:Key="WarningBorderBrush" Color="#FFE0C200" />
+                    <SolidColorBrush x:Key="WarningForegroundBrush" Color="#FF6B5900" />
+                    <SolidColorBrush x:Key="InfoBackgroundBrush" Color="#FFE8F1FB" />
+                    <SolidColorBrush x:Key="InfoBorderBrush" Color="#FF4A8BD6" />
+                    <SolidColorBrush x:Key="StatusBarBackgroundBrush" Color="#FFF0F0F0" />
+                    <SolidColorBrush x:Key="SubtleForegroundBrush" Color="#FF5F6368" />
+                    <SolidColorBrush x:Key="DividerBrush" Color="#FFD0D0D0" />
+                    <SolidColorBrush x:Key="CoverageGoodBrush" Color="#FF1B7F3B" />
+                    <SolidColorBrush x:Key="CoverageWarningBrush" Color="#FFA86500" />
+                    <SolidColorBrush x:Key="CoverageBadBrush" Color="#FFC62828" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#33E0C200" />
+                    <SolidColorBrush x:Key="WarningBorderBrush" Color="#FFB89F00" />
+                    <SolidColorBrush x:Key="WarningForegroundBrush" Color="#FFF3E08A" />
+                    <SolidColorBrush x:Key="InfoBackgroundBrush" Color="#2A4A8BD6" />
+                    <SolidColorBrush x:Key="InfoBorderBrush" Color="#FF6FA8EC" />
+                    <SolidColorBrush x:Key="StatusBarBackgroundBrush" Color="#FF252526" />
+                    <SolidColorBrush x:Key="SubtleForegroundBrush" Color="#FFA8ADB4" />
+                    <SolidColorBrush x:Key="DividerBrush" Color="#FF3C3C3C" />
+                    <SolidColorBrush x:Key="CoverageGoodBrush" Color="#FF5FD38A" />
+                    <SolidColorBrush x:Key="CoverageWarningBrush" Color="#FFF2B84B" />
+                    <SolidColorBrush x:Key="CoverageBadBrush" Color="#FFFF7B7B" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
     <Application.Styles>
         <FluentTheme />
     </Application.Styles>

@@ -1,0 +1,55 @@
+using System.Globalization;
+using System.Xml.Linq;
+
+namespace CollectorUI.Models;
+
+/// <summary>
+/// Totals read from the root element of a Cobertura report (coverage.cobertura.xml).
+/// </summary>
+public sealed record CoverageSummary(double LineRate, double BranchRate, int LinesCovered, int LinesValid)
+{
+    public const double GoodThreshold = 0.8;
+    public const double WarningThreshold = 0.6;
+
+    public double LinePercent => Math.Round(LineRate * 100, 1);
+    public double BranchPercent => Math.Round(BranchRate * 100, 1);
+
+    public static CoverageSummary? TryRead(string? coberturaPath)
+    {
+        if (string.IsNullOrWhiteSpace(coberturaPath) || !File.Exists(coberturaPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var root = XDocument.Load(coberturaPath).Root;
+            if (root is null || root.Name.LocalName != "coverage")
+            {
+                return null;
+            }
+
+            return new CoverageSummary(
+                ReadDouble(root, "line-rate"),
+                ReadDouble(root, "branch-rate"),
+                ReadInt(root, "lines-covered"),
+                ReadInt(root, "lines-valid"));
+        }
+        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static double ReadDouble(XElement element, string attribute)
+        => double.TryParse(element.Attribute(attribute)?.Value, NumberStyles.Float, CultureInfo.InvariantCulture,
+            out var value)
+            ? value
+            : 0;
+
+    private static int ReadInt(XElement element, string attribute)
+        => int.TryParse(element.Attribute(attribute)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture,
+            out var value)
+            ? value
+            : 0;
+}
