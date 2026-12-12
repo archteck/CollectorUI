@@ -154,6 +154,79 @@ public sealed class CoverageSummaryTests : IDisposable
         Assert.StartsWith("50.0% of lines overall", vm.CoverageSummaryText);
     }
 
+    [Fact(DisplayName = "Generate records the run and loads the trend")]
+    public async Task GenerateCoverage_RecordsRunAndLoadsHistory()
+    {
+        var reportService = Substitute.For<IReportGeneratorService>();
+        reportService.CreateReportAsync(Arg.Any<string?>(), Arg.Any<List<ProjectModel>>(), Arg.Any<ReportOptions?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                ci.ArgAt<List<ProjectModel>>(1)[0].Coverage = new CoverageSummary(0.8, 0.5, 80, 100);
+                return Task.FromResult("Success");
+            });
+        var selection = Substitute.For<ISelectionService>();
+        selection.GetLineCoverageHistory("/tmp/test.slnx", "/tmp/p.csproj", Arg.Any<int>())
+            .Returns([0.6, 0.8]);
+
+        var vm = new MainWindowViewModel(selection, reportService, Substitute.For<IUpdateService>())
+        {
+            SolutionPath = "/tmp/test.slnx",
+            TestProjects = new ObservableCollection<ProjectModel>(
+                [new ProjectModel { Name = "P", FullPath = "/tmp/p.csproj", IsTestProject = true }])
+        };
+
+        await vm.GenerateCoverage();
+
+        selection.Received(1).AddCoverageRun("/tmp/test.slnx", "/tmp/p.csproj",
+            Arg.Is<CoverageSummary>(c => c.LineRate == 0.8));
+        var project = vm.TestProjects[0];
+        Assert.True(project.HasCoverageHistory);
+        Assert.Equal("Last 2 runs: 60.0% → 80.0% (best 80.0%)", project.CoverageHistoryText);
+    }
+
+    [Fact(DisplayName = "Generate still succeeds when history can't be saved")]
+    public async Task GenerateCoverage_HistoryFailure_IsIgnored()
+    {
+        var reportService = Substitute.For<IReportGeneratorService>();
+        reportService.CreateReportAsync(Arg.Any<string?>(), Arg.Any<List<ProjectModel>>(), Arg.Any<ReportOptions?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                ci.ArgAt<List<ProjectModel>>(1)[0].Coverage = new CoverageSummary(0.8, 0.5, 80, 100);
+                return Task.FromResult("Success");
+            });
+        var selection = Substitute.For<ISelectionService>();
+        selection.When(s => s.AddCoverageRun(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CoverageSummary>()))
+            .Do(_ => throw new InvalidOperationException("db locked"));
+
+        var vm = new MainWindowViewModel(selection, reportService, Substitute.For<IUpdateService>())
+        {
+            SolutionPath = "/tmp/test.slnx",
+            TestProjects = new ObservableCollection<ProjectModel>(
+                [new ProjectModel { Name = "P", FullPath = "/tmp/p.csproj", IsTestProject = true }])
+        };
+
+        await vm.GenerateCoverage();
+
+        Assert.True(vm.HasCoverageSummary);
+        Assert.False(vm.TestProjects[0].HasCoverageHistory);
+    }
+
+    [Theory(DisplayName = "Trend text needs at least two runs")]
+    [InlineData(new double[0], false)]
+    [InlineData(new[] { 0.5 }, false)]
+    [InlineData(new[] { 0.5, 0.7, 0.6 }, true)]
+    public void CoverageHistory_NeedsTwoRuns(double[] history, bool expected)
+    {
+        var project = new ProjectModel { CoverageHistory = history };
+        Assert.Equal(expected, project.HasCoverageHistory);
+        if (expected)
+        {
+            Assert.Equal("Last 3 runs: 50.0% → 60.0% (best 70.0%)", project.CoverageHistoryText);
+        }
+    }
+
     [Fact(DisplayName = "Dropping a non-solution file explains what to drop")]
     public async Task HandleDroppedPath_NonSolution_SetsHint()
     {

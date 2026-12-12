@@ -2,12 +2,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CollectorUI.ViewModels"
         xmlns:models="using:CollectorUI.Models"
+        xmlns:controls="using:CollectorUI.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="650"
         x:Class="CollectorUI.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Icon="/Assets/avalonia-logo.ico"
+        Icon="/Assets/collectorui.ico"
         WindowDecorations="Full"
         WindowState="Normal"
         Width="900"
@@ -190,6 +191,15 @@
                                         <TextBlock Text="Branch coverage" Classes="Hint" />
                                         <TextBlock Text="{Binding BranchCoverageText}" Classes="CoverageValue" />
                                         <TextBlock Text="{Binding CoverageDeltaText}" Classes="Hint" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Margin="0,0,20,0" Spacing="2"
+                                                IsVisible="{Binding HasCoverageHistory}">
+                                        <TextBlock Text="{Binding CoverageHistoryText}" Classes="Hint" TextTrimming="CharacterEllipsis" />
+                                        <controls:TrendChart Values="{Binding CoverageHistory}" Height="64" MinWidth="160"
+                                                             LineBrush="{DynamicResource TrendLineBrush}"
+                                                             GridBrush="{DynamicResource DividerBrush}"
+                                                             TextBrush="{DynamicResource SubtleForegroundBrush}"
+                                                             SurfaceBrush="{DynamicResource TrendSurfaceBrush}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="3" Spacing="6" VerticalAlignment="Center">
                                         <Button Content="Open report"

@@ -107,6 +107,39 @@ public class SelectionService : ISelectionService
         var repItems = ctx.SolutionReports.Where(s => s.SolutionPath == solutionPath);
         ctx.SolutionReports.RemoveRange(repItems);
 
+        var runs = ctx.CoverageRuns.Where(r => r.SolutionPath == solutionPath);
+        ctx.CoverageRuns.RemoveRange(runs);
+
         ctx.SaveChanges();
+    }
+
+    public void AddCoverageRun(string solutionPath, string projectPath, Models.CoverageSummary summary)
+    {
+        using var ctx = new AppDbContext();
+        ctx.CoverageRuns.Add(new CoverageRun
+        {
+            SolutionPath = solutionPath,
+            ProjectPath = projectPath,
+            GeneratedAt = DateTime.UtcNow,
+            LineRate = summary.LineRate,
+            BranchRate = summary.BranchRate,
+            LinesCovered = summary.LinesCovered,
+            LinesValid = summary.LinesValid
+        });
+        ctx.SaveChanges();
+    }
+
+    public IReadOnlyList<double> GetLineCoverageHistory(string solutionPath, string projectPath, int limit = 20)
+    {
+        using var ctx = new AppDbContext();
+        var rates = ctx.CoverageRuns
+            .AsNoTracking()
+            .Where(r => r.SolutionPath == solutionPath && r.ProjectPath == projectPath)
+            .OrderByDescending(r => r.GeneratedAt)
+            .Take(limit)
+            .Select(r => r.LineRate)
+            .ToList();
+        rates.Reverse();
+        return rates;
     }
 }

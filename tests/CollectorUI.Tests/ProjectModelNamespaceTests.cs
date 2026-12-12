@@ -173,5 +173,11 @@ public class ProjectModelNamespaceTests
         public void RemoveSolutionRecords(string solutionPath)
         {
         }
+
+        public void AddCoverageRun(string solutionPath, string projectPath, CollectorUI.Models.CoverageSummary summary)
+        {
+        }
+
+        public IReadOnlyList<double> GetLineCoverageHistory(string solutionPath, string projectPath, int limit = 20) => [];
     }
 }

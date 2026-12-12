@@ -59,6 +59,26 @@ public class ProjectModel
     public CoverageSummary? PreviousCoverage { get; set; }
 
     public bool HasCoverage => Coverage is not null;
+
+    // Line coverage (0..1) of the last runs for this solution, oldest first.
+    public IReadOnlyList<double> CoverageHistory { get; set; } = [];
+    public bool HasCoverageHistory => CoverageHistory.Count >= 2;
+
+    public string CoverageHistoryText
+    {
+        get
+        {
+            if (!HasCoverageHistory)
+            {
+                return string.Empty;
+            }
+
+            var first = CoverageHistory[0] * 100;
+            var last = CoverageHistory[^1] * 100;
+            var best = CoverageHistory.Max() * 100;
+            return $"Last {CoverageHistory.Count} runs: {first:0.0}% → {last:0.0}% (best {best:0.0}%)";
+        }
+    }
     public string LineCoverageText => Coverage is null ? string.Empty : $"{Coverage.LinePercent:0.0}%";
     public string BranchCoverageText => Coverage is null ? string.Empty : $"{Coverage.BranchPercent:0.0}%";
     public string LinesDetailText => Coverage is null ? string.Empty : $"{Coverage.LinesCovered:N0} of {Coverage.LinesValid:N0} lines";
