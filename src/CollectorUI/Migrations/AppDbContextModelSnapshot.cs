@@ -15,7 +15,7 @@ namespace CollectorUI.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "9.0.9");
+            modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
 
             modelBuilder.Entity("CollectorUI.Data.AppSetting", b =>
                 {
@@ -36,6 +36,42 @@ namespace CollectorUI.Migrations
                         .IsUnique();
 
                     b.ToTable("AppSettings");
+                });
+
+            modelBuilder.Entity("CollectorUI.Data.CoverageRun", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("BranchRate")
+                        .HasColumnType("REAL");
+
+                    b.Property<DateTime>("GeneratedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("LineRate")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("LinesCovered")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("LinesValid")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProjectPath")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SolutionPath")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SolutionPath", "ProjectPath", "GeneratedAt");
+
+                    b.ToTable("CoverageRuns");
                 });
 
             modelBuilder.Entity("CollectorUI.Data.NamespaceSelection", b =>

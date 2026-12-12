@@ -7,6 +7,7 @@ public class AppDbContext : DbContext
     public DbSet<NamespaceSelection> NamespaceSelections => Set<NamespaceSelection>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
     public DbSet<SolutionReport> SolutionReports => Set<SolutionReport>();
+    public DbSet<CoverageRun> CoverageRuns => Set<CoverageRun>();
 
     private static string GetDatabasePath()
     {
@@ -39,6 +40,9 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<SolutionReport>()
             .HasIndex(x => x.SolutionPath)
             .IsUnique();
+
+        modelBuilder.Entity<CoverageRun>()
+            .HasIndex(x => new { x.SolutionPath, x.ProjectPath, x.GeneratedAt });
     }
 
     public static void EnsureCreated()

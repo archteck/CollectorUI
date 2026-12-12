@@ -183,6 +183,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
                 project.ApplyRunnerMode(RunnerMode);
             }
 
+            LoadCoverageHistory();
+
             OnPropertyChanged(nameof(MissingCoverletText));
             OnPropertyChanged(nameof(HasMissingCoverlet));
 
@@ -327,6 +329,11 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
                 _selectionService.UpsertSolutionReport(SolutionPath!);
             }
 
+            if (!string.IsNullOrWhiteSpace(SolutionPath) && TestProjects.Any(p => p.Coverage is not null))
+            {
+                RecordCoverageRuns();
+            }
+
             StatusMessage = result;
         }
         catch (OperationCanceledException)
@@ -341,6 +348,46 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         {
             IsBusy = false;
             EndCancelableOperation();
+        }
+    }
+
+    // Stores this run's totals and reloads the trends.
+    private void RecordCoverageRuns()
+    {
+        try
+        {
+            foreach (var project in TestProjects.Where(p => p is { IsSelected: true, Coverage: not null }))
+            {
+                _selectionService.AddCoverageRun(SolutionPath!, project.FullPath ?? string.Empty, project.Coverage!);
+            }
+
+            LoadCoverageHistory();
+            TestProjects = new ObservableCollection<ProjectModel>(TestProjects);
+        }
+        catch (Exception)
+        {
+            // History is a convenience; a database problem must not hide the report.
+        }
+    }
+
+    private void LoadCoverageHistory()
+    {
+        if (string.IsNullOrWhiteSpace(SolutionPath))
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var project in TestProjects)
+            {
+                project.CoverageHistory = _selectionService.GetLineCoverageHistory(SolutionPath,
+                    project.FullPath ?? string.Empty);
+            }
+        }
+        catch (Exception)
+        {
+            // Older databases or read errors just leave the trend empty.
         }
     }
 

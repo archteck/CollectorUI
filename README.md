@@ -17,6 +17,7 @@ CollectorUI is a cross‑platform desktop application (Windows, macOS, and Linux
   - Saves window size on close and restores it on next launch.
 - Open the generated HTML report (or its folder) directly from the app.
 - Coverage result inside the app: line and branch % per project (colour by threshold: ≥80% green, ≥60% amber), lines covered, change since the previous run, and an overall total for the solution.
+- Coverage history per solution and project: a small trend chart of the last 20 runs (hover a point to see its value) with first → last and best.
 - Optional extra outputs (Report menu): Markdown summary for PRs/READMEs and SVG coverage badges.
 - Works with both test runners. The runner is read from the nearest `global.json` (`"test": { "runner": "Microsoft.Testing.Platform" }` turns on MTP on .NET 10+), and each test project uses the coverage package it references:
 
@@ -98,6 +99,7 @@ CollectorUI is a cross‑platform desktop application (Windows, macOS, and Linux
 - The schema includes:
   - A table for namespace selections per solution/project (stores deselections).
   - An app settings table (e.g., `Window.Width`, `Window.Height`).
+  - A table with the totals of each coverage run (for the trend chart). When a missing solution is removed from Recent, its history goes too.
 
 ## Troubleshooting
 
@@ -134,6 +136,7 @@ Contributions are welcome!
 
 - Ownership and attribution: CollectorUI is not affiliated with or endorsed by ReportGenerator or its authors. “ReportGenerator” is a third‑party project by Daniel Palme [[3]](https://github.com/danielpalme/ReportGenerator).
 - Legality of usage: Installing and invoking ReportGenerator as a global .NET tool from your development environment or CI is permitted under its open‑source license. You should comply with ReportGenerator’s licensing terms (Apache License) when redistributing or bundling it; simply using it as an external tool (installed from NuGet) is a typical and permitted usage [[1]](https://reportgenerator.io/) [[2]](https://www.nuget.org/packages/dotnet-reportgenerator-globaltool).
+- The app icon (`src/CollectorUI/Assets/collectorui.svg`) is original artwork made for this project.
 - This repository does not claim ownership of ReportGenerator and does not redistribute its binaries; it instructs users to install the tool from official sources.
 
 ## Acknowledgements

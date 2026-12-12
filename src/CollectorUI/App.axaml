@@ -24,6 +24,8 @@
                     <SolidColorBrush x:Key="CoverageGoodBrush" Color="#FF1B7F3B" />
                     <SolidColorBrush x:Key="CoverageWarningBrush" Color="#FFA86500" />
                     <SolidColorBrush x:Key="CoverageBadBrush" Color="#FFC62828" />
+                    <SolidColorBrush x:Key="TrendLineBrush" Color="#FF2A78C8" />
+                    <SolidColorBrush x:Key="TrendSurfaceBrush" Color="#FFFFFFFF" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#33E0C200" />
@@ -37,6 +39,8 @@
                     <SolidColorBrush x:Key="CoverageGoodBrush" Color="#FF5FD38A" />
                     <SolidColorBrush x:Key="CoverageWarningBrush" Color="#FFF2B84B" />
                     <SolidColorBrush x:Key="CoverageBadBrush" Color="#FFFF7B7B" />
+                    <SolidColorBrush x:Key="TrendLineBrush" Color="#FF6FA8EC" />
+                    <SolidColorBrush x:Key="TrendSurfaceBrush" Color="#FF1E1E1E" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

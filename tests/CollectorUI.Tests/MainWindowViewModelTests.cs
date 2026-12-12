@@ -16,6 +16,10 @@ public class FakeSelectionService : Services.ISelectionService
     public IReadOnlyList<string> GetRecentSolutions(int limit = 10) => new List<string>();
 
     public void RemoveSolutionRecords(string solutionPath) { }
+
+    public void AddCoverageRun(string solutionPath, string projectPath, CollectorUI.Models.CoverageSummary summary) { }
+
+    public IReadOnlyList<double> GetLineCoverageHistory(string solutionPath, string projectPath, int limit = 20) => [];
 }
 
 public class MainWindowViewModelTests
