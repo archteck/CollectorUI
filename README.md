@@ -18,7 +18,14 @@ CollectorUI is a cross‑platform desktop application (Windows, macOS, and Linux
 - Open the generated HTML report (or its folder) directly from the app.
 - Coverage result inside the app: line and branch % per project (colour by threshold: ≥80% green, ≥60% amber), lines covered, change since the previous run, and an overall total for the solution.
 - Optional extra outputs (Report menu): Markdown summary for PRs/READMEs and SVG coverage badges.
-- Warns only when a test project does not reference `coverlet.msbuild`.
+- Works with both test runners. The runner is read from the nearest `global.json` (`"test": { "runner": "Microsoft.Testing.Platform" }` turns on MTP on .NET 10+), and each test project uses the coverage package it references:
+
+  | Runner | Supported packages (in order of preference) |
+  |---|---|
+  | VSTest (default) | `coverlet.msbuild`, `coverlet.collector` |
+  | Microsoft.Testing.Platform | `coverlet.MTP`, `Microsoft.Testing.Extensions.CodeCoverage` (also on by default in `MSTest.Sdk`) |
+
+  `coverlet.msbuild` and `coverlet.collector` rely on VSTest and do not work under MTP; the app says so per project and suggests the package to add.
 - Drag and drop a `.sln`/`.slnx` onto the window; the last solution reopens at startup.
 - Follows the system light/dark theme; app updates live in the Help menu, with a banner when a new version exists.
 

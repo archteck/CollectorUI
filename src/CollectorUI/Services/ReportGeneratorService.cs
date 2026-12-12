@@ -30,9 +30,14 @@ public static partial class ReportGeneratorService
             return "Invalid Solution Path";
         }
 
+        // dotnet reads global.json (SDK and test runner) from the working directory.
+        var solutionDir = Path.GetDirectoryName(Path.GetFullPath(solutionPath!))!;
+        var runnerMode = CoveragePlanner.DetectRunnerMode(solutionPath);
+        Log.Information("Test runner mode for {SolutionPath}: {Mode}", solutionPath, runnerMode);
+
         Log.Information("Building solution {SolutionPath}", solutionPath);
         //build da slnx
-        var buildResult = await BuildSolutionAsync(solutionPath, cancellationToken);
+        var buildResult = await BuildSolutionAsync(solutionPath!, solutionDir, cancellationToken);
         Log.Debug("Build result for {SolutionPath}: {BuildResult}", solutionPath, buildResult);
         if (!buildResult.StartsWith("Build succeeded", StringComparison.OrdinalIgnoreCase))
         {
@@ -61,37 +66,37 @@ public static partial class ReportGeneratorService
             var projectName = string.IsNullOrWhiteSpace(testProject.Name) ? testProject.FullPath : testProject.Name;
 
             //include e exclude do que é para in/exc
-            var includeList = testProject.GetSelectedNamespaces();
-            var excludeList = testProject.GetUnselectedNamespaces();
-            string include =
-                includeList.Aggregate("", (current, includeListItem) => current + $"[*]{includeListItem}.*,");
-            if (!string.IsNullOrEmpty(include))
+            var includeList = testProject.GetSelectedNamespaces().ToList();
+            var excludeList = testProject.GetUnselectedNamespaces().ToList();
+
+            testProject.ApplyRunnerMode(runnerMode);
+            if (testProject.SelectedCoverageTool == CoverageTool.None)
             {
-                include = include[..^1];
+                failures.Add($"{projectName}: {testProject.CoverageSetupError}");
+                Log.Warning("No usable coverage tool for {Project}: {Error}", projectName, testProject.CoverageSetupError);
+                continue;
             }
 
-            string exclude =
-                excludeList.Aggregate("", (current, excludeListItem) => current + $"[*]{excludeListItem}.*,");
-            if (!string.IsNullOrEmpty(exclude))
-            {
-                exclude = exclude[..^1];
-            }
-
-            Log.Debug("Running coverage for project {Project} Include='{Include}' Exclude='{Exclude}'", projectName,
-                include, exclude);
+            var plan = CoveragePlanner.BuildPlan(testProject.SelectedCoverageTool, testProject.FullPath!, includeList,
+                excludeList);
+            Log.Debug("Running coverage for project {Project} with {Tool}", projectName, plan.Tool);
 
             // The previous run's totals are still on disk until coverlet overwrites them.
-            var previous = CoverageSummary.TryRead(testProject.DefaultCoberturaPath) ?? testProject.Coverage;
+            var previous = CoverageSummary.TryReadReportSummary(testProject.ReportSummaryPath)
+                           ?? CoverageSummary.TryRead(testProject.DefaultCoberturaPath)
+                           ?? testProject.Coverage;
 
             //criar cobertura para cada projecto
             var (success, indexPath, message, coberturaPath) =
-                await CreateCoberturaAndReportAsync(testProject.FullPath!, include, exclude, options.ReportTypes,
+                await CreateCoberturaAndReportAsync(testProject, plan, solutionDir, options.ReportTypes,
                     cancellationToken);
             if (success && !string.IsNullOrWhiteSpace(indexPath))
             {
                 testProject.CoverageReportIndexPath = indexPath;
                 testProject.PreviousCoverage = previous;
-                testProject.Coverage = CoverageSummary.TryRead(coberturaPath);
+                testProject.Coverage = CoverageSummary.TryReadReportSummary(
+                                           Path.Combine(Path.GetDirectoryName(indexPath)!, "Summary.json"))
+                                       ?? CoverageSummary.TryRead(coberturaPath);
                 successCount++;
                 Log.Information("Coverage report generated for {Project}: {IndexPath}", projectName, indexPath);
             }
@@ -124,13 +129,14 @@ public static partial class ReportGeneratorService
         return "Success";
     }
 
-    private static async Task<string> BuildSolutionAsync(string solutionPath, CancellationToken cancellationToken)
+    private static async Task<string> BuildSolutionAsync(string solutionPath, string workingDirectory,
+        CancellationToken cancellationToken)
     {
         Log.Information("Starting dotnet build for {SolutionPath}", solutionPath);
 
         try
         {
-            var result = await RunProcessAsync("dotnet", ["build", solutionPath], cancellationToken);
+            var result = await RunProcessAsync("dotnet", ["build", solutionPath], cancellationToken, workingDirectory);
 
             if (result.ExitCode == 0)
             {
@@ -157,39 +163,21 @@ public static partial class ReportGeneratorService
     }
 
     private static async Task<(bool success, string? indexPath, string message, string? coberturaPath)>
-        CreateCoberturaAndReportAsync(string projectPath, string include, string exclude, string reportTypes,
-            CancellationToken cancellationToken)
+        CreateCoberturaAndReportAsync(ProjectModel testProject, CoveragePlan plan, string workingDirectory,
+            string reportTypes, CancellationToken cancellationToken)
     {
-        Log.Information("Running dotnet test for project {ProjectPath}", projectPath);
-        Log.Debug("Coverage filters for {ProjectPath} Include='{Include}' Exclude='{Exclude}'", projectPath, include,
-            exclude);
+        var projectPath = testProject.FullPath!;
+        Log.Information("Running dotnet test for project {ProjectPath} using {Tool}", projectPath, plan.Tool);
 
-        // dotnet test args
-        var args = new List<string>
+        // Tools other than coverlet.msbuild write into a folder we own; start it empty so the newest file is ours.
+        if (plan.Tool != CoverageTool.CoverletMsBuild && Directory.Exists(plan.ResultsDirectory))
         {
-            "test",
-            projectPath,
-            "--no-build",
-            "-p:TestingPlatformDotnetTestSupport=false",
-            "-p:UseMicrosoftTestingPlatformRunner=false",
-            "/p:CollectCoverage=true",
-            "/p:CoverletOutputFormat=cobertura",
-            "/p:CoverletOutput=./TestResults/"
-        };
-
-        if (!string.IsNullOrWhiteSpace(include))
-        {
-            args.Add($"/p:Include=\"{include}\"");
-        }
-
-        if (!string.IsNullOrWhiteSpace(exclude))
-        {
-            args.Add($"/p:Exclude=\"{exclude}\"");
+            Directory.Delete(plan.ResultsDirectory, recursive: true);
         }
 
         try
         {
-            var testResult = await RunProcessAsync("dotnet", args, cancellationToken);
+            var testResult = await RunProcessAsync("dotnet", plan.Arguments, cancellationToken, workingDirectory);
 
             if (testResult.ExitCode != 0)
             {
@@ -203,8 +191,25 @@ public static partial class ReportGeneratorService
             var output = testResult.StdOut;
             Log.Debug("dotnet test stdout for {ProjectPath}: {Stdout}", projectPath, output);
 
-            // Encontrar o caminho completo para coverage.cobertura.xml no output
-            if (TryExtractCoberturaPath(output, out var coberturaPath))
+            string? coberturaPath;
+            if (plan.Tool == CoverageTool.CoverletMsBuild)
+            {
+                coberturaPath = TryExtractCoberturaPath(output, out var extracted) ? extracted : null;
+            }
+            else
+            {
+                // Each tool names the file differently; keep a stable copy where the next run looks for it.
+                var produced = CoveragePlanner.FindNewestCobertura(plan.ResultsDirectory);
+                coberturaPath = null;
+                if (produced is not null && testProject.DefaultCoberturaPath is { } stablePath)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(stablePath)!);
+                    File.Copy(produced, stablePath, overwrite: true);
+                    coberturaPath = stablePath;
+                }
+            }
+
+            if (coberturaPath is not null)
             {
                 Log.Information("Found coverage file for {ProjectPath} at {CoberturaPath}", projectPath, coberturaPath);
 
@@ -215,14 +220,19 @@ public static partial class ReportGeneratorService
 
                 Log.Information("Generating HTML report for {ProjectPath} to {TargetDir}", projectPath, targetDir);
 
-                var rgResult = await RunProcessAsync(
-                    "reportgenerator",
-                    [$"-reports:{coberturaPath}",
+                var rgArgs = new List<string>
+                {
+                    $"-reports:{coberturaPath}",
                     $"-targetdir:{targetDir}",
                     $"-historydir:{historyDir}",
-                    $"-reporttypes:{reportTypes}"],
-                    cancellationToken
-                );
+                    $"-reporttypes:{reportTypes};JsonSummary"
+                };
+                if (!string.IsNullOrWhiteSpace(plan.ReportClassFilters))
+                {
+                    rgArgs.Add($"-classfilters:{plan.ReportClassFilters}");
+                }
+
+                var rgResult = await RunProcessAsync("reportgenerator", rgArgs, cancellationToken, workingDirectory);
                 var rgOutput = FormatOutput(rgResult);
 
                 Log.Debug("reportgenerator output for {ProjectPath}: {Output}", projectPath, rgOutput);
@@ -277,7 +287,7 @@ public static partial class ReportGeneratorService
     /// e termina a árvore de processos se a operação for cancelada.
     /// </summary>
     private static async Task<ProcessResult> RunProcessAsync(string file, IEnumerable<string> args,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? workingDirectory = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -289,6 +299,11 @@ public static partial class ReportGeneratorService
             UseShellExecute = false,
             CreateNoWindow = true,
         };
+
+        if (!string.IsNullOrWhiteSpace(workingDirectory) && Directory.Exists(workingDirectory))
+        {
+            psi.WorkingDirectory = workingDirectory;
+        }
 
         foreach (var arg in args)
         {

@@ -39,14 +39,24 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty] private bool _includeBadges;
 
+    [ObservableProperty] private TestRunnerMode _runnerMode = TestRunnerMode.VSTest;
+
+    public string RunnerModeText => RunnerMode == TestRunnerMode.MicrosoftTestingPlatform
+        ? "Tests run on Microsoft.Testing.Platform (global.json)"
+        : "Tests run on VSTest";
+
+    partial void OnRunnerModeChanged(TestRunnerMode value) => OnPropertyChanged(nameof(RunnerModeText));
+
+    /// <summary>One line per test project whose coverage package can't work with the runner mode.</summary>
     public string MissingCoverletText
     {
         get
         {
-            var missing = TestProjects.Where(p => p.IsTestProject && !p.HasCoverletMsBuild).Select(p => p.Name).ToList();
-            return missing.Count == 0
-                ? string.Empty
-                : $"Coverage needs the 'coverlet.msbuild' package, which these test projects don't seem to reference: {string.Join(", ", missing)}.";
+            var problems = TestProjects
+                .Where(p => p.IsTestProject && p.HasCoverageSetupError)
+                .Select(p => $"{p.Name}: {p.CoverageSetupError}")
+                .ToList();
+            return string.Join(Environment.NewLine, problems);
         }
     }
 
@@ -166,10 +176,15 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             TestProjects = new ObservableCollection<ProjectModel>(parsed.TestProjects);
 
             // Aplica estados desmarcados guardados por solução
+            RunnerMode = CoveragePlanner.DetectRunnerMode(path);
             foreach (var project in TestProjects)
             {
                 project.ApplyDeselectionStates(SolutionPath!, _selectionService);
+                project.ApplyRunnerMode(RunnerMode);
             }
+
+            OnPropertyChanged(nameof(MissingCoverletText));
+            OnPropertyChanged(nameof(HasMissingCoverlet));
 
             StatusMessage = $"Loaded solution with {TestProjects.Count} test projects";
         }
