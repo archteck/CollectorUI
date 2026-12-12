@@ -11,6 +11,9 @@
     <Project Path="src\CollectorUI\CollectorUI.csproj" />
     <Project Path="src\CollectorUIUpdater\CollectorUIUpdater.csproj" />
   </Folder>
+  <Folder Name="/external/">
+    <Project Path="external/AppKit/src/ArchTeck.AppKit/ArchTeck.AppKit.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CollectorUI.Tests/CollectorUI.Tests.csproj" />
   </Folder>

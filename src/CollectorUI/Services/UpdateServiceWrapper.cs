@@ -1,8 +1,10 @@
+using ArchTeck.AppKit.Updates;
+
 namespace CollectorUI.Services;
 
 public class UpdateServiceWrapper : IUpdateService
 {
-    public Task<UpdateService.ReleaseInfo?> GetLatestReleaseAsync(CancellationToken ct = default) => UpdateService.GetLatestReleaseAsync(ct);
+    public Task<ReleaseInfo?> GetLatestReleaseAsync(CancellationToken ct = default) => UpdateService.GetLatestReleaseAsync(ct);
 
     public bool IsUpdateAvailable(Version latest) => UpdateService.IsUpdateAvailable(latest);
 

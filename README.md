@@ -51,9 +51,10 @@ CollectorUI is a cross‑platform desktop application (Windows, macOS, and Linux
 
 1. Clone the repository
    ```bash
-   git clone https://github.com/archteck/CollectorUI.git
+   git clone --recurse-submodules https://github.com/archteck/CollectorUI.git
    cd CollectorUI
    ```
+   The updater code comes from [AppKit](https://github.com/archteck/AppKit), a git submodule in `external/AppKit`. In an existing clone run `git submodule update --init`.
 
 2. Restore dependencies
    ```bash
