@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 using CollectorUI.Models;
+using CollectorUI.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -27,7 +28,51 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTestProjects))]
     [NotifyPropertyChangedFor(nameof(HasNoTestProjects))]
+    [NotifyPropertyChangedFor(nameof(MissingCoverletText))]
+    [NotifyPropertyChangedFor(nameof(HasMissingCoverlet))]
+    [NotifyPropertyChangedFor(nameof(CoverageSummaryText))]
+    [NotifyPropertyChangedFor(nameof(HasCoverageSummary))]
     private ObservableCollection<ProjectModel> _testProjects = new();
+
+    // Extra ReportGenerator outputs (Markdown summary for PRs/READMEs, SVG badges).
+    [ObservableProperty] private bool _includeMarkdownSummary;
+
+    [ObservableProperty] private bool _includeBadges;
+
+    public string MissingCoverletText
+    {
+        get
+        {
+            var missing = TestProjects.Where(p => p.IsTestProject && !p.HasCoverletMsBuild).Select(p => p.Name).ToList();
+            return missing.Count == 0
+                ? string.Empty
+                : $"Coverage needs the 'coverlet.msbuild' package, which these test projects don't seem to reference: {string.Join(", ", missing)}.";
+        }
+    }
+
+    public bool HasMissingCoverlet => !string.IsNullOrEmpty(MissingCoverletText);
+
+    public string CoverageSummaryText
+    {
+        get
+        {
+            var withCoverage = TestProjects.Where(p => p.Coverage is not null).ToList();
+            if (withCoverage.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            var covered = withCoverage.Sum(p => p.Coverage!.LinesCovered);
+            var valid = withCoverage.Sum(p => p.Coverage!.LinesValid);
+            var parts = withCoverage.Select(p => $"{p.Name} {p.LineCoverageText}");
+            var total = valid > 0 ? $"{100.0 * covered / valid:0.0}% of lines overall · " : string.Empty;
+            return total + string.Join(" · ", parts);
+        }
+    }
+
+    public bool HasCoverageSummary => !string.IsNullOrEmpty(CoverageSummaryText);
+
+    public string UpdateBannerText => $"Version {LatestVersion} is available.";
 
     [ObservableProperty] private bool _isBusy;
 
@@ -41,6 +86,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     // App update related
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanDownloadAppUpdate))]
+    [NotifyPropertyChangedFor(nameof(UpdateBannerText))]
     private string _latestVersion = "";
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanDownloadAppUpdate))]
@@ -49,7 +95,10 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanDownloadAppUpdate))]
     private bool _isCheckingUpdate;
 
-    [ObservableProperty] private double _downloadProgress; // 0..1
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsDownloading))]
+    private double _downloadProgress; // 0..1
+
+    public bool IsDownloading => DownloadProgress is > 0 and < 1;
 
     public bool CanDownloadAppUpdate => IsUpdateAvailable && !IsCheckingUpdate;
 
@@ -139,6 +188,79 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>Reopens the most recent solution and checks for updates without bothering the user.</summary>
+    public async Task InitializeAsync()
+    {
+        try
+        {
+            var recent = _selectionService.GetRecentSolutions(1);
+            var last = recent.Count > 0 ? recent[0] : null;
+            if (!string.IsNullOrWhiteSpace(last) && File.Exists(last) && TestProjects.Count == 0)
+            {
+                await LoadSolutionAsync(last);
+            }
+        }
+        catch (Exception)
+        {
+            // Reopening the last solution is a convenience only.
+        }
+
+        await CheckForAppUpdateQuietlyAsync();
+    }
+
+    private async Task CheckForAppUpdateQuietlyAsync()
+    {
+        try
+        {
+            var latest = await _updateService.GetLatestReleaseAsync();
+            if (latest is not null)
+            {
+                LatestVersion = latest.TagName;
+                IsUpdateAvailable = _updateService.IsUpdateAvailable(latest.Version);
+            }
+        }
+        catch (Exception)
+        {
+            // Offline or rate limited: the Help menu can still check.
+        }
+    }
+
+    /// <summary>Loads a .sln/.slnx dropped on the window.</summary>
+    public async Task HandleDroppedPathAsync(string path)
+    {
+        if (path.EndsWith(".sln", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase))
+        {
+            await LoadSolutionAsync(path);
+            return;
+        }
+
+        StatusMessage = "Drop a .sln or .slnx file to load it.";
+    }
+
+    [RelayCommand]
+    public void OpenReportFolder(ProjectModel? project)
+    {
+        var folder = Path.GetDirectoryName(project?.CoverageReportIndexPath);
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        {
+            StatusMessage = "Report folder not found for this project.";
+            return;
+        }
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = folder, UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Failed to open folder: {ex.Message}";
+        }
+    }
+
     [RelayCommand]
     public void SelectAllProjects()
     {
@@ -171,7 +293,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             var cancellationToken = BeginCancelableOperation();
             IsBusy = true;
             StatusMessage = "Generating coverage reports...";
-            var result = await _reportGeneratorService.CreateReportAsync(SolutionPath, TestProjects.ToList(), cancellationToken);
+            var options = new ReportOptions(IncludeMarkdownSummary, IncludeBadges);
+            var result = await _reportGeneratorService.CreateReportAsync(SolutionPath, TestProjects.ToList(), options,
+                cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
 

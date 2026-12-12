@@ -19,6 +19,46 @@ public class ProjectModel
     public string? CoverageReportIndexPath { get; set; }
     public bool HasCoverageReport => !string.IsNullOrWhiteSpace(CoverageReportIndexPath);
 
+    // True when the project references coverlet.msbuild, which the coverage run relies on.
+    public bool HasCoverletMsBuild { get; set; }
+
+    // Totals of the latest run and of the run before it (read from the Cobertura file it replaced).
+    public CoverageSummary? Coverage { get; set; }
+    public CoverageSummary? PreviousCoverage { get; set; }
+
+    public bool HasCoverage => Coverage is not null;
+    public string LineCoverageText => Coverage is null ? string.Empty : $"{Coverage.LinePercent:0.0}%";
+    public string BranchCoverageText => Coverage is null ? string.Empty : $"{Coverage.BranchPercent:0.0}%";
+    public string LinesDetailText => Coverage is null ? string.Empty : $"{Coverage.LinesCovered:N0} of {Coverage.LinesValid:N0} lines";
+    public bool IsCoverageGood => Coverage is not null && Coverage.LineRate >= CoverageSummary.GoodThreshold;
+    public bool IsCoverageWarning => Coverage is not null && Coverage.LineRate >= CoverageSummary.WarningThreshold &&
+                                     Coverage.LineRate < CoverageSummary.GoodThreshold;
+    public bool IsCoverageBad => Coverage is not null && Coverage.LineRate < CoverageSummary.WarningThreshold;
+
+    public string CoverageDeltaText
+    {
+        get
+        {
+            if (Coverage is null || PreviousCoverage is null)
+            {
+                return Coverage is null ? string.Empty : "First run";
+            }
+
+            var delta = Math.Round(Coverage.LinePercent - PreviousCoverage.LinePercent, 1);
+            return delta switch
+            {
+                > 0 => $"▲ +{delta:0.0} pp since last run",
+                < 0 => $"▼ {delta:0.0} pp since last run",
+                _ => "= same as last run"
+            };
+        }
+    }
+
+    /// <summary>Where coverlet writes this project's report (CoverletOutput=./TestResults/).</summary>
+    public string? DefaultCoberturaPath => string.IsNullOrWhiteSpace(FullPath)
+        ? null
+        : Path.Combine(Path.GetDirectoryName(FullPath) ?? string.Empty, "TestResults", "coverage.cobertura.xml");
+
     /// <summary>
     /// Árvore de namespaces para binding no XAML.
     /// </summary>
@@ -45,6 +85,11 @@ public class ProjectModel
                     var packageName = packageRef.Attribute("Include")?.Value;
                     if (packageName != null)
                     {
+                        if (packageName.Equals("coverlet.msbuild", StringComparison.OrdinalIgnoreCase))
+                        {
+                            project.HasCoverletMsBuild = true;
+                        }
+
                         if (packageName.Contains("xunit") ||
                             packageName.Contains("NUnit") ||
                             packageName.Contains("MSTest") ||
@@ -55,8 +100,8 @@ public class ProjectModel
 
                         if (hasTestFramework)
                         {
+                            // Keep scanning: coverlet.msbuild may be listed after the test framework.
                             project.IsTestProject = true;
-                            break;
                         }
                     }
                 }

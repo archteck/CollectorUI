@@ -15,97 +15,153 @@
         MinWidth="780"
         MinHeight="520"
         WindowStartupLocation="CenterScreen"
+        DragDrop.AllowDrop="True"
         Title="CollectorUI">
     <Design.DataContext>
         <!-- This only sets the DataContext for the previewer in an IDE,
              to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
         <vm:MainWindowViewModel />
     </Design.DataContext>
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+    <Window.Styles>
+        <Style Selector="TextBlock.Hint">
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="TextBlock.CoverageValue">
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.CoverageValue.good">
+            <Setter Property="Foreground" Value="{DynamicResource CoverageGoodBrush}" />
+        </Style>
+        <Style Selector="TextBlock.CoverageValue.warning">
+            <Setter Property="Foreground" Value="{DynamicResource CoverageWarningBrush}" />
+        </Style>
+        <Style Selector="TextBlock.CoverageValue.bad">
+            <Setter Property="Foreground" Value="{DynamicResource CoverageBadBrush}" />
+        </Style>
+        <Style Selector="Border.Banner">
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Margin" Value="0,10,0,0" />
+        </Style>
+    </Window.Styles>
 
+    <DockPanel>
+        <Menu DockPanel.Dock="Top">
+            <MenuItem Header="_File">
+                <MenuItem Header="_Open solution..." Command="{Binding SelectSolutionCommand}" HotKey="Ctrl+O" InputGesture="Ctrl+O" />
+                <MenuItem Header="Open _recent..." Command="{Binding LoadRecentSolutionsCommand}" HotKey="Ctrl+Shift+O" InputGesture="Ctrl+Shift+O" />
+                <Separator />
+                <MenuItem Header="_Generate report" Command="{Binding GenerateCoverageCommand}" IsEnabled="{Binding CanGenerateCoverage}" HotKey="Ctrl+G" InputGesture="Ctrl+G" />
+                <Separator />
+                <MenuItem Header="E_xit" Click="Exit_OnClick" />
+            </MenuItem>
+            <MenuItem Header="_Report">
+                <MenuItem Header="Also write Markdown summary" ToggleType="CheckBox" IsChecked="{Binding IncludeMarkdownSummary}" />
+                <MenuItem Header="Also write coverage badges (SVG)" ToggleType="CheckBox" IsChecked="{Binding IncludeBadges}" />
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_Check for updates" Command="{Binding CheckForAppUpdateCommand}" />
+                <MenuItem Header="Update and _relaunch" Command="{Binding DownloadAndRunUpdateCommand}" IsEnabled="{Binding CanDownloadAppUpdate}" />
+            </MenuItem>
+        </Menu>
 
-
-        <!-- Main Content -->
-        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+        <!-- Status Bar -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource StatusBarBackgroundBrush}"
+                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
             <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
+                <TextBlock Text="{Binding StatusMessage}" Margin="10,5" TextTrimming="CharacterEllipsis" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                             VerticalAlignment="Top" Height="2" MinHeight="2" />
+            </Grid>
+        </Border>
 
-            <!-- Header Area -->
-            <StackPanel Grid.Row="0" Margin="16" HorizontalAlignment="Stretch">
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                    <TextBlock Grid.Column="0" Text="{Binding SolutionPath}" VerticalAlignment="Center"
-                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
-                    <Button Grid.Column="1" Content="Select Solution" Command="{Binding SelectSolutionCommand}"
-                            Margin="10,0,0,0" MinWidth="120" />
-                    <Button Grid.Column="2" Content="Load Recent" Command="{Binding LoadRecentSolutionsCommand}"
-                            Margin="10,0,0,0" MinWidth="120" />
+        <Grid RowDefinitions="Auto,*" Margin="16,12,16,12">
+            <!-- Header -->
+            <StackPanel Grid.Row="0">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                        <TextBlock Text="Solution" Classes="Hint" />
+                        <TextBlock Text="{Binding SolutionPath}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                                   ToolTip.Tip="{Binding SolutionPath}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
+                        <Button Content="Open..." Command="{Binding SelectSolutionCommand}" ToolTip.Tip="Open a .sln or .slnx (Ctrl+O). You can also drop it on the window." />
+                        <Button Content="Recent..." Command="{Binding LoadRecentSolutionsCommand}" ToolTip.Tip="Open a recent solution (Ctrl+Shift+O)" />
+                    </StackPanel>
                 </Grid>
-                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                    <Button Content="Select All" Command="{Binding SelectAllProjectsCommand}" Margin="0,0,10,0" MinWidth="110" />
-                    <Button Content="Unselect All" Command="{Binding UnselectAllProjectsCommand}" Margin="0,0,10,0" MinWidth="110" />
-                    <Button Content="Generate Report" Command="{Binding GenerateCoverageCommand}" IsVisible="{Binding CanGenerateCoverage}" MinWidth="140" />
-                    <Button Content="Cancel" Command="{Binding CancelOperationCommand}" IsVisible="{Binding IsOperationCancelable}" Margin="10,0,0,0" MinWidth="100" />
-                </StackPanel>
-                <Border Margin="0,10,0,0" Background="#FFF8DB" BorderBrush="#E0C200" BorderThickness="1" CornerRadius="4" Padding="10">
-                    <TextBlock Text="Note: Test projects must reference the 'coverlet.msbuild' package to collect code coverage."
-                               Foreground="#6B5900" TextWrapping="Wrap" />
+
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,12,0,0">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                        <Button Content="Select all" Command="{Binding SelectAllProjectsCommand}" IsEnabled="{Binding HasTestProjects}" />
+                        <Button Content="Unselect all" Command="{Binding UnselectAllProjectsCommand}" IsEnabled="{Binding HasTestProjects}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                        <Button Content="Cancel" Command="{Binding CancelOperationCommand}" IsVisible="{Binding IsOperationCancelable}" />
+                        <Button Content="Generate report" Classes="accent" Command="{Binding GenerateCoverageCommand}"
+                                IsEnabled="{Binding CanGenerateCoverage}" ToolTip.Tip="Build, run tests with coverage and create the HTML report (Ctrl+G)" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Update banner -->
+                <Border Classes="Banner" IsVisible="{Binding IsUpdateAvailable}"
+                        Background="{DynamicResource InfoBackgroundBrush}" BorderBrush="{DynamicResource InfoBorderBrush}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding UpdateBannerText}" />
+                            <ProgressBar Minimum="0" Maximum="1" Value="{Binding DownloadProgress}" Height="4" MinHeight="4"
+                                         IsVisible="{Binding IsDownloading}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Update and relaunch" Margin="8,0,0,0"
+                                Command="{Binding DownloadAndRunUpdateCommand}" IsEnabled="{Binding CanDownloadAppUpdate}" />
+                    </Grid>
                 </Border>
 
-                <!-- Application Updater UI -->
-                <Border Margin="0,10,0,0" Padding="10" BorderBrush="#555" BorderThickness="1" CornerRadius="6">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="Application Updates" FontWeight="Bold" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Check for Updates"
-                                    Command="{Binding CheckForAppUpdateCommand}" MinWidth="140"/>
-                            <Button Content="Update and Relaunch"
-                                    Command="{Binding DownloadAndRunUpdateCommand}"
-                                    IsEnabled="{Binding CanDownloadAppUpdate}" MinWidth="160"/>
-                            <TextBlock Text="Latest:" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding LatestVersion}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <TextBlock Text="Update Status:" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="Download:" VerticalAlignment="Center"/>
-                            <ProgressBar Minimum="0" Maximum="1" Value="{Binding DownloadProgress}" MinWidth="160" HorizontalAlignment="Stretch"/>
-                            <TextBlock Text="{Binding DownloadProgress, StringFormat={}{0:P0}}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </StackPanel>
+                <!-- Coverlet warning, only when a test project lacks it -->
+                <Border Classes="Banner" IsVisible="{Binding HasMissingCoverlet}"
+                        Background="{DynamicResource WarningBackgroundBrush}" BorderBrush="{DynamicResource WarningBorderBrush}">
+                    <TextBlock Text="{Binding MissingCoverletText}" Foreground="{DynamicResource WarningForegroundBrush}" TextWrapping="Wrap" />
+                </Border>
+
+                <!-- Overall result -->
+                <Border Classes="Banner" IsVisible="{Binding HasCoverageSummary}"
+                        Background="{DynamicResource InfoBackgroundBrush}" BorderBrush="{DynamicResource InfoBorderBrush}">
+                    <TextBlock Text="{Binding CoverageSummaryText}" TextWrapping="Wrap" />
                 </Border>
             </StackPanel>
 
             <!-- Content Area -->
             <Border Grid.Row="1"
-                    Margin="10,0,10,10"
+                    Margin="0,12,0,0"
                     Padding="12"
-                    Background="#FFF8DB"
-                    BorderBrush="#E0C200"
+                    VerticalAlignment="Top"
+                    Background="{DynamicResource WarningBackgroundBrush}"
+                    BorderBrush="{DynamicResource WarningBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="4"
                     IsVisible="{Binding HasNoTestProjects}">
-                <TextBlock Text="No test projects were detected in this solution. Ensure your test projects reference Microsoft.NET.Test.Sdk (or xUnit/NUnit/MSTest packages)."
-                           Foreground="#6B5900"
-                           TextWrapping="Wrap" />
+                <StackPanel Spacing="4">
+                    <TextBlock Text="No test projects loaded." FontWeight="SemiBold" Foreground="{DynamicResource WarningForegroundBrush}" />
+                    <TextBlock Text="Open a solution (or drop a .sln/.slnx here). Test projects are detected by their reference to Microsoft.NET.Test.Sdk, xUnit, NUnit or MSTest."
+                               Foreground="{DynamicResource WarningForegroundBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
             </Border>
 
             <TabControl Grid.Row="1"
-                        Margin="10,0,10,10"
+                        Margin="0,12,0,0"
                         ItemsSource="{Binding TestProjects}"
                         IsVisible="{Binding HasTestProjects}">
                 <TabControl.TabStripPlacement>Top</TabControl.TabStripPlacement>
                 <TabControl.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding Name}" FontSize="12" />
+                    <DataTemplate DataType="models:ProjectModel">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding Name}" FontSize="13" />
+                            <TextBlock Text="{Binding LineCoverageText}" FontSize="11" VerticalAlignment="Center"
+                                       Classes="Hint" IsVisible="{Binding HasCoverage}" />
+                        </StackPanel>
                     </DataTemplate>
                 </TabControl.ItemTemplate>
                 <TabControl.ContentTemplate>
@@ -116,13 +172,41 @@
                                       Content="Include project on report"
                                       Margin="0,5,0,10" />
 
-                            <Button Grid.Row="1"
-                                    Content="Open Report"
-                                    x:CompileBindings="False"
-                                    Command="{Binding DataContext.OpenReportCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                    CommandParameter="{Binding}"
-                                    IsVisible="{Binding HasCoverageReport}"
-                                    Margin="0,0,0,10" />
+                            <!-- Coverage result card -->
+                            <Border Grid.Row="1" IsVisible="{Binding HasCoverage}" Padding="12" Margin="0,0,0,10"
+                                    CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource DividerBrush}">
+                                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                                    <StackPanel Grid.Column="0" Margin="0,0,28,0">
+                                        <TextBlock Text="Line coverage" Classes="Hint" />
+                                        <TextBlock Text="{Binding LineCoverageText}"
+                                                   Classes="CoverageValue"
+                                                   Classes.good="{Binding IsCoverageGood}"
+                                                   Classes.warning="{Binding IsCoverageWarning}"
+                                                   Classes.bad="{Binding IsCoverageBad}" />
+                                        <TextBlock Text="{Binding LinesDetailText}" Classes="Hint" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,28,0">
+                                        <TextBlock Text="Branch coverage" Classes="Hint" />
+                                        <TextBlock Text="{Binding BranchCoverageText}" Classes="CoverageValue" />
+                                        <TextBlock Text="{Binding CoverageDeltaText}" Classes="Hint" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" Spacing="6" VerticalAlignment="Center">
+                                        <Button Content="Open report"
+                                                Classes="accent"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Center"
+                                                x:CompileBindings="False"
+                                                Command="{Binding DataContext.OpenReportCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Content="Open folder"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Center"
+                                                x:CompileBindings="False"
+                                                Command="{Binding DataContext.OpenReportFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
 
                             <TextBox Grid.Row="2"
                                      Margin="0,0,0,10"
@@ -154,14 +238,6 @@
                     </DataTemplate>
                 </TabControl.ContentTemplate>
             </TabControl>
-            </Grid>
-        </ScrollViewer>
-
-        <!-- Status Bar / Footer -->
-        <Grid Grid.Row="1" Background="#f0f0f0">
-            <TextBlock Text="{Binding StatusMessage}" Margin="10,5" Foreground="Black" />
-            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}"
-                         VerticalAlignment="Center" Height="2" />
         </Grid>
-    </Grid>
+    </DockPanel>
 </Window>

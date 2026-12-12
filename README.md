@@ -15,7 +15,12 @@ CollectorUI is a cross‑platform desktop application (Windows, macOS, and Linux
 - Local persistence (SQLite + EF Core):
   - Saves per solution/project the deselected namespaces (default is selected).
   - Saves window size on close and restores it on next launch.
-- Open the generated HTML report directly from the app.
+- Open the generated HTML report (or its folder) directly from the app.
+- Coverage result inside the app: line and branch % per project (colour by threshold: ≥80% green, ≥60% amber), lines covered, change since the previous run, and an overall total for the solution.
+- Optional extra outputs (Report menu): Markdown summary for PRs/READMEs and SVG coverage badges.
+- Warns only when a test project does not reference `coverlet.msbuild`.
+- Drag and drop a `.sln`/`.slnx` onto the window; the last solution reopens at startup.
+- Follows the system light/dark theme; app updates live in the Help menu, with a banner when a new version exists.
 
 ## Tech Stack
 

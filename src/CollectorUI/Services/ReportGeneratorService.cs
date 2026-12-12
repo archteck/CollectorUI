@@ -8,8 +8,9 @@ namespace CollectorUI.Services;
 public static partial class ReportGeneratorService
 {
     public static async Task<string> CreateReportAsync(string? solutionPath, List<ProjectModel> testProjects,
-        CancellationToken cancellationToken = default)
+        ReportOptions? options = null, CancellationToken cancellationToken = default)
     {
+        options ??= ReportOptions.Default;
         cancellationToken.ThrowIfCancellationRequested();
 
         // Garantir que o reportgenerator está instalado
@@ -79,12 +80,18 @@ public static partial class ReportGeneratorService
             Log.Debug("Running coverage for project {Project} Include='{Include}' Exclude='{Exclude}'", projectName,
                 include, exclude);
 
+            // The previous run's totals are still on disk until coverlet overwrites them.
+            var previous = CoverageSummary.TryRead(testProject.DefaultCoberturaPath) ?? testProject.Coverage;
+
             //criar cobertura para cada projecto
-            var (success, indexPath, message) =
-                await CreateCoberturaAndReportAsync(testProject.FullPath!, include, exclude, cancellationToken);
+            var (success, indexPath, message, coberturaPath) =
+                await CreateCoberturaAndReportAsync(testProject.FullPath!, include, exclude, options.ReportTypes,
+                    cancellationToken);
             if (success && !string.IsNullOrWhiteSpace(indexPath))
             {
                 testProject.CoverageReportIndexPath = indexPath;
+                testProject.PreviousCoverage = previous;
+                testProject.Coverage = CoverageSummary.TryRead(coberturaPath);
                 successCount++;
                 Log.Information("Coverage report generated for {Project}: {IndexPath}", projectName, indexPath);
             }
@@ -149,8 +156,9 @@ public static partial class ReportGeneratorService
         }
     }
 
-    private static async Task<(bool success, string? indexPath, string message)> CreateCoberturaAndReportAsync(
-        string projectPath, string include, string exclude, CancellationToken cancellationToken)
+    private static async Task<(bool success, string? indexPath, string message, string? coberturaPath)>
+        CreateCoberturaAndReportAsync(string projectPath, string include, string exclude, string reportTypes,
+            CancellationToken cancellationToken)
     {
         Log.Information("Running dotnet test for project {ProjectPath}", projectPath);
         Log.Debug("Coverage filters for {ProjectPath} Include='{Include}' Exclude='{Exclude}'", projectPath, include,
@@ -189,7 +197,7 @@ public static partial class ReportGeneratorService
                     testResult.ExitCode);
                 Log.Debug("dotnet test stdout: {Stdout}", testResult.StdOut);
                 Log.Debug("dotnet test stderr: {Stderr}", testResult.StdErr);
-                return (false, null, $"Tests failed:\n{GetFailureDetails(testResult)}");
+                return (false, null, $"Tests failed:\n{GetFailureDetails(testResult)}", null);
             }
 
             var output = testResult.StdOut;
@@ -212,7 +220,7 @@ public static partial class ReportGeneratorService
                     [$"-reports:{coberturaPath}",
                     $"-targetdir:{targetDir}",
                     $"-historydir:{historyDir}",
-                    "-reporttypes:Html"],
+                    $"-reporttypes:{reportTypes}"],
                     cancellationToken
                 );
                 var rgOutput = FormatOutput(rgResult);
@@ -224,26 +232,26 @@ public static partial class ReportGeneratorService
                 {
                     Log.Error("reportgenerator failed for {ProjectPath} with exit code {ExitCode}", projectPath,
                         rgResult.ExitCode);
-                    return (false, null, $"ReportGenerator failed:\n{GetFailureDetails(rgResult)}");
+                    return (false, null, $"ReportGenerator failed:\n{GetFailureDetails(rgResult)}", coberturaPath);
                 }
 
                 Log.Information("Report generated for {ProjectPath}: {IndexPath}", projectPath, indexPath);
-                return (true, indexPath, rgOutput);
+                return (true, indexPath, rgOutput, coberturaPath);
             }
 
             Log.Warning("Coverage path not found in output for {ProjectPath}", projectPath);
             // Se não encontrarmos o caminho, devolvemos o output original como mensagem
-            return (false, null, $"Build succeeded but coverage path not found:\n{output}");
+            return (false, null, $"Build succeeded but coverage path not found:\n{output}", null);
         }
         catch (OperationCanceledException)
         {
             Log.Warning("Coverage generation cancelled for {ProjectPath}", projectPath);
-            return (false, null, "Operation canceled.");
+            return (false, null, "Operation canceled.", null);
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Exception during coverage/report generation for {ProjectPath}", projectPath);
-            return (false, null, $"Exception during coverage generation: {ex.Message}");
+            return (false, null, $"Exception during coverage generation: {ex.Message}", null);
         }
     }
 

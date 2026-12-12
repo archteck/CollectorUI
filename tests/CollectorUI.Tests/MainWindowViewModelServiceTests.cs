@@ -18,7 +18,7 @@ public class MainWindowViewModelServiceTests
         var reportService = Substitute.For<IReportGeneratorService>();
         var updateService = Substitute.For<IUpdateService>();
 
-        reportService.CreateReportAsync(Arg.Any<string?>(), Arg.Any<List<ProjectModel>>(), Arg.Any<CancellationToken>())
+        reportService.CreateReportAsync(Arg.Any<string?>(), Arg.Any<List<ProjectModel>>(), Arg.Any<ReportOptions?>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
                 var list = ci.ArgAt<List<ProjectModel>>(1);
@@ -101,10 +101,10 @@ public class MainWindowViewModelServiceTests
         var reportService = Substitute.For<IReportGeneratorService>();
         var updateService = Substitute.For<IUpdateService>();
 
-        reportService.CreateReportAsync(Arg.Any<string?>(), Arg.Any<List<ProjectModel>>(), Arg.Any<CancellationToken>())
+        reportService.CreateReportAsync(Arg.Any<string?>(), Arg.Any<List<ProjectModel>>(), Arg.Any<ReportOptions?>(), Arg.Any<CancellationToken>())
             .Returns(async ci =>
             {
-                var ct = ci.ArgAt<CancellationToken>(2);
+                var ct = ci.ArgAt<CancellationToken>(3);
                 await Task.Delay(TimeSpan.FromSeconds(5), ct);
                 return "Success";
             });
