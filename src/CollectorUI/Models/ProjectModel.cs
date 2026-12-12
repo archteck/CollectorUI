@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using CollectorUI.ViewModels;
 using System.Collections.ObjectModel;
+using CollectorUI.Services;
 
 namespace CollectorUI.Models;
 
@@ -19,8 +20,39 @@ public class ProjectModel
     public string? CoverageReportIndexPath { get; set; }
     public bool HasCoverageReport => !string.IsNullOrWhiteSpace(CoverageReportIndexPath);
 
-    // True when the project references coverlet.msbuild, which the coverage run relies on.
-    public bool HasCoverletMsBuild { get; set; }
+    // Coverage packages referenced by the project (coverlet.msbuild, coverlet.collector, coverlet.MTP, MS CodeCoverage).
+    public HashSet<CoverageTool> CoverageTools { get; } = [];
+
+    public bool HasCoverletMsBuild
+    {
+        get => CoverageTools.Contains(CoverageTool.CoverletMsBuild);
+        set
+        {
+            if (value)
+            {
+                CoverageTools.Add(CoverageTool.CoverletMsBuild);
+            }
+            else
+            {
+                CoverageTools.Remove(CoverageTool.CoverletMsBuild);
+            }
+        }
+    }
+
+    // Tool chosen for the solution's runner mode, or why none can be used.
+    public CoverageTool SelectedCoverageTool { get; set; }
+    public string? CoverageSetupError { get; set; }
+    public bool HasCoverageSetupError => !string.IsNullOrWhiteSpace(CoverageSetupError);
+
+    public string CoverageToolText => SelectedCoverageTool == CoverageTool.None
+        ? string.Empty
+        : $"Coverage with {CoveragePlanner.DisplayName(SelectedCoverageTool)}";
+
+    public void ApplyRunnerMode(TestRunnerMode mode)
+    {
+        SelectedCoverageTool = CoveragePlanner.ChooseTool(CoverageTools, mode, out var error);
+        CoverageSetupError = error;
+    }
 
     // Totals of the latest run and of the run before it (read from the Cobertura file it replaced).
     public CoverageSummary? Coverage { get; set; }
@@ -54,7 +86,12 @@ public class ProjectModel
         }
     }
 
-    /// <summary>Where coverlet writes this project's report (CoverletOutput=./TestResults/).</summary>
+    /// <summary>ReportGenerator's Summary.json for this project's HTML report.</summary>
+    public string? ReportSummaryPath => DefaultCoberturaPath is null
+        ? null
+        : Path.Combine(Path.GetDirectoryName(DefaultCoberturaPath)!, "coveragereport", "Summary.json");
+
+    /// <summary>Where this project's Cobertura file is kept (coverlet.msbuild writes it here; other tools are copied here).</summary>
     public string? DefaultCoberturaPath => string.IsNullOrWhiteSpace(FullPath)
         ? null
         : Path.Combine(Path.GetDirectoryName(FullPath) ?? string.Empty, "TestResults", "coverage.cobertura.xml");
@@ -75,6 +112,14 @@ public class ProjectModel
             var doc = XDocument.Load(projectPath);
             var ns = doc.Root?.GetDefaultNamespace();
 
+            // MSTest.Sdk projects are test projects and ship Microsoft's CodeCoverage extension by default.
+            var sdk = doc.Root?.Attribute("Sdk")?.Value;
+            if (sdk != null && sdk.StartsWith("MSTest.Sdk", StringComparison.OrdinalIgnoreCase))
+            {
+                project.IsTestProject = true;
+                project.CoverageTools.Add(CoverageTool.MicrosoftCodeCoverage);
+            }
+
             // Check for test-related package references
             if (ns != null)
             {
@@ -85,15 +130,17 @@ public class ProjectModel
                     var packageName = packageRef.Attribute("Include")?.Value;
                     if (packageName != null)
                     {
-                        if (packageName.Equals("coverlet.msbuild", StringComparison.OrdinalIgnoreCase))
+                        var tool = CoveragePlanner.FromPackageName(packageName);
+                        if (tool != CoverageTool.None)
                         {
-                            project.HasCoverletMsBuild = true;
+                            project.CoverageTools.Add(tool);
                         }
 
                         if (packageName.Contains("xunit") ||
                             packageName.Contains("NUnit") ||
                             packageName.Contains("MSTest") ||
-                            packageName.Contains("Microsoft.NET.Test.Sdk"))
+                            packageName.Contains("Microsoft.NET.Test.Sdk") ||
+                            packageName.StartsWith("TUnit", StringComparison.OrdinalIgnoreCase))
                         {
                             hasTestFramework = true;
                         }

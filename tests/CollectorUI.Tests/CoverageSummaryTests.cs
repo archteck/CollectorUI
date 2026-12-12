@@ -108,14 +108,14 @@ public sealed class CoverageSummaryTests : IDisposable
     [Fact(DisplayName = "View model lists test projects without coverlet")]
     public void MissingCoverletText_ListsProjects()
     {
+        var a = new ProjectModel { Name = "A.Tests", IsTestProject = true, HasCoverletMsBuild = true };
+        var b = new ProjectModel { Name = "B.Tests", IsTestProject = true };
+        a.ApplyRunnerMode(TestRunnerMode.VSTest);
+        b.ApplyRunnerMode(TestRunnerMode.VSTest);
         var vm = new MainWindowViewModel(new FakeSelectionService(), Substitute.For<IReportGeneratorService>(),
             Substitute.For<IUpdateService>())
         {
-            TestProjects =
-            [
-                new ProjectModel { Name = "A.Tests", IsTestProject = true, HasCoverletMsBuild = true },
-                new ProjectModel { Name = "B.Tests", IsTestProject = true }
-            ]
+            TestProjects = [a, b]
         };
 
         Assert.True(vm.HasMissingCoverlet);

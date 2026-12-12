@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Xml.Linq;
 
 namespace CollectorUI.Models;
@@ -40,6 +41,42 @@ public sealed record CoverageSummary(double LineRate, double BranchRate, int Lin
             return null;
         }
     }
+
+    /// <summary>
+    /// Reads ReportGenerator's Summary.json (JsonSummary report type). Unlike the raw Cobertura totals,
+    /// it reflects class filters applied to the report.
+    /// </summary>
+    public static CoverageSummary? TryReadReportSummary(string? summaryJsonPath)
+    {
+        if (string.IsNullOrWhiteSpace(summaryJsonPath) || !File.Exists(summaryJsonPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(summaryJsonPath));
+            if (!doc.RootElement.TryGetProperty("summary", out var summary))
+            {
+                return null;
+            }
+
+            return new CoverageSummary(
+                ReadJsonDouble(summary, "linecoverage") / 100,
+                ReadJsonDouble(summary, "branchcoverage") / 100,
+                (int)ReadJsonDouble(summary, "coveredlines"),
+                (int)ReadJsonDouble(summary, "coverablelines"));
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static double ReadJsonDouble(JsonElement element, string property)
+        => element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.Number
+            ? value.GetDouble()
+            : 0;
 
     private static double ReadDouble(XElement element, string attribute)
         => double.TryParse(element.Attribute(attribute)?.Value, NumberStyles.Float, CultureInfo.InvariantCulture,
