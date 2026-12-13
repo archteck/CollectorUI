@@ -2,7 +2,7 @@
 
 CollectorUI is a cross‑platform desktop application (Windows, macOS, and Linux) built with .NET 11 and C# 15. It simplifies generating and viewing code coverage reports by converting raw coverage outputs into readable HTML via ReportGenerator.
 
-<img width="835" height="914" alt="image" src="https://github.com/user-attachments/assets/ed471e74-031c-43df-b5e7-a1aa42a2495f" />
+<p align="center"><img src="docs/images/collectorui-main.png" width="820" alt="CollectorUI with a solution on Microsoft.Testing.Platform: coverage per project, change since the last run, the trend of the last runs and the namespace tree" /></p>
 
 ## Features
 
