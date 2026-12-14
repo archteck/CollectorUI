@@ -81,6 +81,11 @@ public class ProjectModel
     }
     public string LineCoverageText => Coverage is null ? string.Empty : $"{Coverage.LinePercent:0.0}%";
     public string BranchCoverageText => Coverage is null ? string.Empty : $"{Coverage.BranchPercent:0.0}%";
+    public bool HasMethodCoverage => Coverage?.HasMethodCoverage == true;
+    public string MethodCoverageText => Coverage?.MethodPercent is { } percent ? $"{percent:0.0}%" : string.Empty;
+    public string MethodsDetailText => Coverage is { HasMethodCoverage: true, MethodsTotal: > 0 }
+        ? $"{Coverage.MethodsCovered:N0} of {Coverage.MethodsTotal:N0} methods"
+        : string.Empty;
     public string LinesDetailText => Coverage is null ? string.Empty : $"{Coverage.LinesCovered:N0} of {Coverage.LinesValid:N0} lines";
     public bool IsCoverageGood => Coverage is not null && Coverage.LineRate >= CoverageSummary.GoodThreshold;
     public bool IsCoverageWarning => Coverage is not null && Coverage.LineRate >= CoverageSummary.WarningThreshold &&

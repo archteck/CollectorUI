@@ -145,6 +145,52 @@ public sealed class CoveragePlannerTests : IDisposable
         Assert.Equal(50, summary.LinesValid);
     }
 
+    [Fact(DisplayName = "ReportGenerator summary has method coverage when the report has it")]
+    public void TryReadReportSummary_ReadsMethodCoverage()
+    {
+        var path = Path.Combine(_root, "Summary.json");
+        File.WriteAllText(path,
+            """{ "summary": { "coveredlines": 40, "coverablelines": 50, "linecoverage": 80, "branchcoverage": 62.5, "coveredmethods": 9, "totalmethods": 12, "methodcoverage": 75 } }""");
+
+        var summary = CoverageSummary.TryReadReportSummary(path);
+        var project = new ProjectModel { Coverage = summary };
+
+        Assert.NotNull(summary);
+        Assert.True(summary.HasMethodCoverage);
+        Assert.Equal(75.0, summary.MethodPercent);
+        Assert.True(project.HasMethodCoverage);
+        Assert.Equal("75.0%", project.MethodCoverageText);
+        Assert.Equal("9 of 12 methods", project.MethodsDetailText);
+    }
+
+    [Theory(DisplayName = "Method coverage is hidden when the report does not have it")]
+    [InlineData("""{ "summary": { "linecoverage": 80 } }""")]
+    [InlineData("""{ "summary": { "linecoverage": 80, "totalmethods": 0, "methodcoverage": null } }""")]
+    public void TryReadReportSummary_NoMethodCoverage(string json)
+    {
+        var path = Path.Combine(_root, "Summary.json");
+        File.WriteAllText(path, json);
+
+        var summary = CoverageSummary.TryReadReportSummary(path);
+        var project = new ProjectModel { Coverage = summary };
+
+        Assert.NotNull(summary);
+        Assert.False(summary.HasMethodCoverage);
+        Assert.Null(summary.MethodPercent);
+        Assert.False(project.HasMethodCoverage);
+        Assert.Equal(string.Empty, project.MethodCoverageText);
+        Assert.Equal(string.Empty, project.MethodsDetailText);
+    }
+
+    [Fact(DisplayName = "Cobertura totals have no method coverage")]
+    public void TryRead_Cobertura_HasNoMethodCoverage()
+    {
+        var path = Path.Combine(_root, "c.xml");
+        File.WriteAllText(path, """<coverage line-rate="0.5" branch-rate="0.5" lines-covered="1" lines-valid="2" />""");
+
+        Assert.False(CoverageSummary.TryRead(path)!.HasMethodCoverage);
+    }
+
     [Fact(DisplayName = "Newest Cobertura file is found in nested folders")]
     public void FindNewestCobertura_FindsNestedFile()
     {
