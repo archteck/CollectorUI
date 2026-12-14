@@ -177,7 +177,7 @@
                             <!-- Coverage result card -->
                             <Border Grid.Row="1" IsVisible="{Binding HasCoverage}" Padding="12" Margin="0,0,0,10"
                                     CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource DividerBrush}">
-                                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
                                     <StackPanel Grid.Column="0" Margin="0,0,28,0">
                                         <TextBlock Text="Line coverage" Classes="Hint" />
                                         <TextBlock Text="{Binding LineCoverageText}"
@@ -192,7 +192,13 @@
                                         <TextBlock Text="{Binding BranchCoverageText}" Classes="CoverageValue" />
                                         <TextBlock Text="{Binding CoverageDeltaText}" Classes="Hint" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2" Margin="0,0,20,0" Spacing="2"
+                                    <!-- Only when the report has it (ReportGenerator's Summary.json) -->
+                                    <StackPanel Grid.Column="2" Margin="0,0,28,0" IsVisible="{Binding HasMethodCoverage}">
+                                        <TextBlock Text="Method coverage" Classes="Hint" />
+                                        <TextBlock Text="{Binding MethodCoverageText}" Classes="CoverageValue" />
+                                        <TextBlock Text="{Binding MethodsDetailText}" Classes="Hint" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" Margin="0,0,20,0" Spacing="2"
                                                 IsVisible="{Binding HasCoverageHistory}">
                                         <TextBlock Text="{Binding CoverageHistoryText}" Classes="Hint" TextTrimming="CharacterEllipsis" />
                                         <controls:TrendChart Values="{Binding CoverageHistory}" Height="64" MinWidth="160"
@@ -201,7 +207,7 @@
                                                              TextBrush="{DynamicResource SubtleForegroundBrush}"
                                                              SurfaceBrush="{DynamicResource TrendSurfaceBrush}" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="3" Spacing="6" VerticalAlignment="Center">
+                                    <StackPanel Grid.Column="4" Spacing="6" VerticalAlignment="Center">
                                         <Button Content="Open report"
                                                 Classes="accent"
                                                 HorizontalAlignment="Stretch"
